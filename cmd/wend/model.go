@@ -38,7 +38,8 @@ const (
 	rpmWindow        = 120       // attempt start times kept for requests per minute
 	goneFor          = time.Hour // a refused model is left alone this long
 	paidOnlyFor      = 24 * time.Hour
-	unmeasuredTTFT   = 3000 // ms, ranking guess for a model with no measurement
+	provenFor        = 24 * time.Hour // an answer outweighs a later refusal this long
+	unmeasuredTTFT   = 3000           // ms, ranking guess for a model with no measurement
 	ewmaWeight       = 0.3
 )
 
@@ -80,6 +81,8 @@ type Model struct {
 	lastErr     string
 	lastErrAt   time.Time
 	lastOK      time.Time
+	toolsOK     time.Time // last answer to a request with tools
+	imageOK     time.Time // last answer to a request with an image
 	lastProbe   time.Time
 	windows     map[string]window // rate-limit windows the provider reported
 	testPart    *testResult       // a test run cut short, finished on the next run
@@ -134,7 +137,8 @@ func tokensPerSecond(ttft, total time.Duration, tokens int) float64 {
 	return float64(tokens) / gen.Seconds()
 }
 
-func (m *Model) recordSuccess(ttft, total time.Duration, tokens int) {
+func (m *Model) recordSuccess(ri *reqInfo) {
+	ttft, total, tokens := ri.ttft, ri.total, ri.tokens
 	m.rep.add(true)
 	m.Provider.rep.add(true)
 	m.mu.Lock()
@@ -153,6 +157,12 @@ func (m *Model) recordSuccess(ttft, total time.Duration, tokens int) {
 	}
 	m.ok++
 	m.lastOK = time.Now()
+	if ri.hasTools {
+		m.toolsOK = m.lastOK
+	}
+	if ri.hasImage {
+		m.imageOK = m.lastOK
+	}
 	m.ttftMs = ewma(m.ttftMs, float64(ttft.Milliseconds()))
 	m.totalMs = ewma(m.totalMs, float64(total.Milliseconds()))
 	m.push(true)
@@ -218,6 +228,12 @@ func (m *Model) recordFailure(kind failKind, pause time.Duration, msg string, ri
 	m.errs++
 	m.lastErr = kind.String() + ": " + truncate(msg, 200)
 	m.lastErrAt = now
+	if kind == failNotFound && now.Sub(m.lastOK) < provenFor {
+		// It answered not long ago, so one "not found" does not prove it gone.
+		// It counts towards the breaker; a model that is gone is marked so
+		// once its last answer is old.
+		kind = failTransient
+	}
 	switch kind {
 	case failTransient, failEmpty:
 		m.push(false)
@@ -241,15 +257,21 @@ func (m *Model) recordFailure(kind failKind, pause time.Duration, msg string, ri
 	case failTooLarge:
 		if limit := perMinuteCap(msg); limit > 0 {
 			m.maxRequest = limit // a cap of the tier, not the context window
+		} else if limit := statedContext(msg); limit > 0 {
+			m.context = limit // our estimate of this request may be far off
 		} else if ri.estTokens > 0 && (m.context == 0 || ri.estTokens <= m.context) {
 			m.context = ri.estTokens - 1
 		}
 	case failField:
 		m.dropNames = true
 	case failUnsupported:
-		if ri.hasTools {
-			m.tools = capNo
-		} else if ri.hasImage {
+		// An agent's request has tools and images at once: the refusal says
+		// which of them it is about.
+		if ri.hasTools && deniesTools(msg) {
+			if now.Sub(m.toolsOK) >= provenFor {
+				m.tools = capNo
+			}
+		} else if ri.hasImage && now.Sub(m.imageOK) >= provenFor {
 			m.vision = capNo
 		}
 	}

@@ -281,7 +281,7 @@ func (r *Router) serveOnce(w http.ResponseWriter, req *http.Request, ri *reqInfo
 		ri.takeUsage(readUsage(body))
 	}
 	ri.ttft, ri.total = u.ttft, time.Since(u.start)
-	m.recordSuccess(ri.ttft, ri.total, ri.tokens)
+	m.recordSuccess(ri)
 	body = r.applyResponse(ri.session, body)
 	setRouterHeaders(w, m, tried)
 	w.Header().Set("Content-Type", "application/json")
@@ -360,7 +360,7 @@ func (r *Router) serveStream(w http.ResponseWriter, req *http.Request, ri *reqIn
 				}
 				if !failedMidway {
 					ri.ttft, ri.total, ri.tokens = u.ttft, time.Since(u.start), estimateTokens(chars, usageTokens)
-					m.recordSuccess(ri.ttft, ri.total, ri.tokens)
+					m.recordSuccess(ri)
 				}
 				return nil
 			case req.Context().Err() != nil:

@@ -127,7 +127,7 @@ func (r *Router) drain(req *http.Request, ri *reqInfo, m *Model, u *upstream) *a
 		}
 	}
 	ri.ttft, ri.total = u.ttft, time.Since(u.start)
-	m.recordSuccess(ri.ttft, ri.total, ri.tokens)
+	m.recordSuccess(ri)
 	return nil
 }
 

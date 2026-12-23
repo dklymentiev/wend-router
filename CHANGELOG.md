@@ -3,6 +3,26 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-22
+
+### Fixed
+
+- One caller's bad request no longer takes a model away from everybody else.
+  - A malformed tool call, or any 400 that merely mentioned tools, marked the
+    model as having no tools for good. A refused parameter ("Thinking level is
+    not supported for this model") put the model aside for an hour. Such errors
+    now go back to the caller and leave the model alone; only a refusal that
+    says the model lacks tools or vision, or is not served, marks it.
+  - A model that answered within the last day is not taken for gone on a single
+    404. Three in a row pause it for 30 seconds, longer if they go on.
+  - A refused image on a request that also had tools switched off tools instead
+    of vision.
+  - A "maximum context length" refusal could shrink the model's context to the
+    size of one request. The router now takes the limit the refusal states.
+  - A prompt refused by moderation with a 403 put the model aside for an hour.
+- Marks saved by an earlier version stay in `router-state.json`. To clear them,
+  remove the provider and add it again.
+
 ## [0.2.1] - 2026-11-23
 
 ### Fixed
@@ -57,5 +77,6 @@ The first public release.
 - Release binaries for Linux, macOS and Windows on amd64 and arm64; examples
   for curl, Python, Node and coding agents.
 
+[0.2.2]: https://github.com/dklymentiev/wend-router/releases/tag/v0.2.2
 [0.2.1]: https://github.com/dklymentiev/wend-router/releases/tag/v0.2.1
 [0.2.0]: https://github.com/dklymentiev/wend-router/releases/tag/v0.2.0

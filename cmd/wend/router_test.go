@@ -351,7 +351,7 @@ func TestGuessedPauses(t *testing.T) {
 			t.Fatalf("refusal %d: pause %s, want %s", i+1, got, want)
 		}
 	}
-	m.recordSuccess(time.Second, 2*time.Second, 10)
+	m.recordSuccess(&reqInfo{ttft: time.Second, total: 2 * time.Second, tokens: 10})
 	if got := m.recordFailure(failQuota, 0, "rate limit exceeded", ri); got != time.Minute {
 		t.Fatalf("after an answer the backoff starts again: %s", got)
 	}
@@ -371,7 +371,7 @@ func TestGuessedPauses(t *testing.T) {
 	if got := k.recordFailure(failQuota, 0, cap, ri); got < 39*time.Minute || got > 41*time.Minute {
 		t.Fatalf("still refused after 40 min: pause %s, want about 40 min", got)
 	}
-	k.recordSuccess(time.Second, 2*time.Second, 10)
+	k.recordSuccess(&reqInfo{ttft: time.Second, total: 2 * time.Second, tokens: 10})
 	if k.capWindow < 39*time.Minute || !k.capSince.IsZero() {
 		t.Fatalf("learned window %s", k.capWindow)
 	}
@@ -1067,7 +1067,7 @@ func TestFlakyGoesBehindReliable(t *testing.T) {
 	for range 10 {
 		r.models[1].rep.add(true)
 	}
-	r.models[1].recordSuccess(time.Millisecond, time.Millisecond, 1) // both answered last time
+	r.models[1].recordSuccess(&reqInfo{ttft: time.Millisecond, total: time.Millisecond, tokens: 1}) // both answered last time
 	if got := keys(r.candidates(&reqInfo{model: "auto", outTokens: 1000})); got[0] != "p2/m" {
 		t.Fatalf("order %v: a flaky model leads a reliable one", got)
 	}

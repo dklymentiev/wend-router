@@ -35,6 +35,8 @@ type modelState struct {
 	LastError   string            `json:"last_error,omitempty"`
 	LastErrorAt time.Time         `json:"last_error_at,omitzero"`
 	LastOK      time.Time         `json:"last_ok,omitzero"`
+	ToolsOK     time.Time         `json:"tools_ok,omitzero"`
+	ImageOK     time.Time         `json:"image_ok,omitzero"`
 	LastProbe   time.Time         `json:"last_probe,omitzero"`
 	Usually     repData           `json:"usually"`
 	Test        *testResult       `json:"test,omitempty"`
@@ -65,6 +67,7 @@ func (m *Model) saveState() modelState {
 		Context: m.context, Tools: m.tools, Vision: m.vision, Reasoning: m.reasoning,
 		GoneUntil: m.goneUntil, PausedUntil: m.pausedUntil, OpenUntil: m.openUntil, Trips: m.trips,
 		LastError: m.lastErr, LastErrorAt: m.lastErrAt, LastOK: m.lastOK, LastProbe: m.lastProbe,
+		ToolsOK: m.toolsOK, ImageOK: m.imageOK,
 	}
 	s.Usually = m.rep.snapshot()
 	s.Test = m.test
@@ -116,6 +119,7 @@ func (m *Model) loadState(s modelState) {
 	}
 	m.goneUntil, m.pausedUntil, m.openUntil, m.trips = s.GoneUntil, s.PausedUntil, s.OpenUntil, s.Trips
 	m.lastErr, m.lastErrAt, m.lastOK, m.lastProbe = s.LastError, s.LastErrorAt, s.LastOK, s.LastProbe
+	m.toolsOK, m.imageOK = s.ToolsOK, s.ImageOK
 	m.histN = 0
 	for _, ok := range s.History {
 		m.push(ok)

@@ -337,7 +337,7 @@ func (r *Router) call(ctx context.Context, m *Model, name string, b map[string]j
 		ri.takeUsage(readUsage(as.usage))
 	}
 	ri.ttft, ri.total = u.ttft, time.Since(u.start)
-	m.recordSuccess(ri.ttft, ri.total, ri.tokens)
+	m.recordSuccess(ri)
 	r.settle(m, ri)
 	return a, nil
 }
